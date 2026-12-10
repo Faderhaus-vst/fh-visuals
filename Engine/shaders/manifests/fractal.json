@@ -1,0 +1,117 @@
+{
+    "format":  1,
+    "id":  "fractal",
+    "version":  "1.0.0",
+    "minEngine":  "0.2.0",
+    "name":  {
+                 "en":  "Deep Fold",
+                 "de":  "Tiefenfalte"
+             },
+    "description":  {
+                        "en":  "Raymarched fractal flight; the synth reshapes the architecture, drums push the camera",
+                        "de":  "Flug durch einen gefalteten Fraktal-Tunnel; der Synth verformt die Architektur, die Drums geben Schub"
+                    },
+    "style":  "abstract",
+    "tags":  [
+                 "fractal",
+                 "tunnel",
+                 "depth",
+                 "flight"
+             ],
+    "energy":  4,
+    "reacts":  [
+                   "drums",
+                   "bass",
+                   "melody"
+               ],
+    "supports":  [
+                     "loop",
+                     "text"
+                 ],
+    "runtime":  "fractal",
+    "shaders":  [
+
+                ],
+    "params":  [
+                   {
+                       "id":  "speed",
+                       "type":  "float",
+                       "slot":  0,
+                       "default":  0.45,
+                       "name":  {
+                                    "en":  "Flight speed",
+                                    "de":  "Fluggeschwindigkeit"
+                                }
+                   },
+                   {
+                       "id":  "shape",
+                       "type":  "float",
+                       "slot":  1,
+                       "default":  0.45,
+                       "name":  {
+                                    "en":  "Shape",
+                                    "de":  "Form"
+                                }
+                   },
+                   {
+                       "id":  "morph",
+                       "type":  "float",
+                       "slot":  2,
+                       "default":  0.55,
+                       "name":  {
+                                    "en":  "Synth morph",
+                                    "de":  "Synth-Verformung"
+                                }
+                   },
+                   {
+                       "id":  "twist",
+                       "type":  "float",
+                       "slot":  3,
+                       "default":  0.35,
+                       "name":  {
+                                    "en":  "Twist",
+                                    "de":  "Drehung"
+                                }
+                   },
+                   {
+                       "id":  "glow",
+                       "type":  "float",
+                       "slot":  4,
+                       "default":  0.55,
+                       "name":  {
+                                    "en":  "Veins",
+                                    "de":  "Adern"
+                                }
+                   },
+                   {
+                       "id":  "fog",
+                       "type":  "float",
+                       "slot":  5,
+                       "default":  0.45,
+                       "name":  {
+                                    "en":  "Haze",
+                                    "de":  "Dunst"
+                                }
+                   },
+                   {
+                       "id":  "detail",
+                       "type":  "float",
+                       "slot":  6,
+                       "default":  0.7,
+                       "name":  {
+                                    "en":  "Detail",
+                                    "de":  "Detail"
+                                }
+                   },
+                   {
+                       "id":  "colour",
+                       "type":  "float",
+                       "slot":  7,
+                       "default":  0.3,
+                       "name":  {
+                                    "en":  "Colour shift",
+                                    "de":  "Farbversatz"
+                                }
+                   }
+               ]
+}

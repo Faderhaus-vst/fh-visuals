@@ -1,0 +1,143 @@
+{
+    "format":  1,
+    "id":  "lotus",
+    "version":  "1.0.0",
+    "minEngine":  "0.2.0",
+    "name":  {
+                 "en":  "Lotus Engine",
+                 "de":  "Lotus"
+             },
+    "description":  {
+                        "en":  "Mandala landscape of rotating petal rings around a glowing core",
+                        "de":  "Mandala-Landschaft aus drehenden Blattringen um einen glÃ¼henden Kern"
+                    },
+    "style":  "abstract",
+    "tags":  [
+                 "mandala",
+                 "rings",
+                 "glow"
+             ],
+    "energy":  3,
+    "reacts":  [
+                   "melody",
+                   "bass",
+                   "drums"
+               ],
+    "supports":  [
+                     "loop",
+                     "text",
+                     "text3d"
+                 ],
+    "runtime":  "raymarch",
+    "raymarch":  {
+                     "shader":  "lotus",
+                     "worldPeriod":  1,
+                     "speed":  [
+                                   0,
+                                   0
+                               ],
+                     "phaseSpeeds":  [
+                                         0.12,
+                                         0.21,
+                                         0.33,
+                                         0.5
+                                     ],
+                     "scale":  [
+                                   0.5,
+                                   0.7,
+                                   1,
+                                   1.5
+                               ],
+                     "steps":  [
+                                   80,
+                                   120,
+                                   170,
+                                   260
+                               ]
+                 },
+    "shaders":  [
+                    "lotus"
+                ],
+    "params":  [
+                   {
+                       "id":  "speed",
+                       "type":  "float",
+                       "slot":  0,
+                       "default":  0.4,
+                       "name":  {
+                                    "en":  "Speed",
+                                    "de":  "Tempo"
+                                }
+                   },
+                   {
+                       "id":  "petals",
+                       "type":  "float",
+                       "slot":  1,
+                       "default":  0.35,
+                       "name":  {
+                                    "en":  "Petals",
+                                    "de":  "Blätter"
+                                }
+                   },
+                   {
+                       "id":  "morph",
+                       "type":  "float",
+                       "slot":  2,
+                       "default":  0.6,
+                       "name":  {
+                                    "en":  "Synth bloom",
+                                    "de":  "Synth-Blüte"
+                                }
+                   },
+                   {
+                       "id":  "spin",
+                       "type":  "float",
+                       "slot":  3,
+                       "default":  0.45,
+                       "name":  {
+                                    "en":  "Spin",
+                                    "de":  "Drehung"
+                                }
+                   },
+                   {
+                       "id":  "glow",
+                       "type":  "float",
+                       "slot":  4,
+                       "default":  0.6,
+                       "name":  {
+                                    "en":  "Edge light",
+                                    "de":  "Kantenlicht"
+                                }
+                   },
+                   {
+                       "id":  "fog",
+                       "type":  "float",
+                       "slot":  5,
+                       "default":  0.3,
+                       "name":  {
+                                    "en":  "Haze",
+                                    "de":  "Dunst"
+                                }
+                   },
+                   {
+                       "id":  "detail",
+                       "type":  "float",
+                       "slot":  6,
+                       "default":  0.6,
+                       "name":  {
+                                    "en":  "Detail",
+                                    "de":  "Detail"
+                                }
+                   },
+                   {
+                       "id":  "colour",
+                       "type":  "float",
+                       "slot":  7,
+                       "default":  0.25,
+                       "name":  {
+                                    "en":  "Colour shift",
+                                    "de":  "Farbversatz"
+                                }
+                   }
+               ]
+}

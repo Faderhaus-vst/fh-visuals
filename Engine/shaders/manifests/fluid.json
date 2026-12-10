@@ -1,0 +1,115 @@
+{
+    "format":  1,
+    "id":  "fluid",
+    "version":  "1.0.0",
+    "minEngine":  "0.2.0",
+    "name":  {
+                 "en":  "Ink Storm",
+                 "de":  "Tintensturm"
+             },
+    "description":  {
+                        "en":  "GPU smoke and ink; drums stir it, the melody colours it",
+                        "de":  "Rauch und Tinte auf der Grafikkarte; Drums rÃ¼hren, die Melodie fÃ¤rbt"
+                    },
+    "style":  "organic",
+    "tags":  [
+                 "smoke",
+                 "ink",
+                 "fluid",
+                 "simple"
+             ],
+    "energy":  2,
+    "reacts":  [
+                   "drums",
+                   "melody"
+               ],
+    "supports":  [
+                     "loop"
+                 ],
+    "runtime":  "fluid",
+    "shaders":  [
+                    null
+                ],
+    "params":  [
+                   {
+                       "id":  "swirl",
+                       "type":  "float",
+                       "slot":  0,
+                       "default":  0.55,
+                       "name":  {
+                                    "en":  "Swirl",
+                                    "de":  "Wirbel"
+                                }
+                   },
+                   {
+                       "id":  "stir",
+                       "type":  "float",
+                       "slot":  1,
+                       "default":  0.6,
+                       "name":  {
+                                    "en":  "Kick stir",
+                                    "de":  "Kick-Rühren"
+                                }
+                   },
+                   {
+                       "id":  "emit",
+                       "type":  "float",
+                       "slot":  2,
+                       "default":  0.5,
+                       "name":  {
+                                    "en":  "Flow",
+                                    "de":  "Zufluss"
+                                }
+                   },
+                   {
+                       "id":  "fade",
+                       "type":  "float",
+                       "slot":  3,
+                       "default":  0.55,
+                       "name":  {
+                                    "en":  "Linger",
+                                    "de":  "Nachhall"
+                                }
+                   },
+                   {
+                       "id":  "rise",
+                       "type":  "float",
+                       "slot":  4,
+                       "default":  0.35,
+                       "name":  {
+                                    "en":  "Rise",
+                                    "de":  "Auftrieb"
+                                }
+                   },
+                   {
+                       "id":  "light",
+                       "type":  "float",
+                       "slot":  5,
+                       "default":  0.65,
+                       "name":  {
+                                    "en":  "Light",
+                                    "de":  "Licht"
+                                }
+                   },
+                   {
+                       "id":  "glow",
+                       "type":  "float",
+                       "slot":  6,
+                       "default":  0.5,
+                       "name":  {
+                                    "en":  "Ember",
+                                    "de":  "Glut"
+                                }
+                   },
+                   {
+                       "id":  "colour",
+                       "type":  "float",
+                       "slot":  7,
+                       "default":  0.2,
+                       "name":  {
+                                    "en":  "Colour shift",
+                                    "de":  "Farbversatz"
+                                }
+                   }
+               ]
+}

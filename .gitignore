@@ -1,0 +1,11 @@
+build/
+build-test/
+.vs/
+*.user
+*.log
+snapshots/
+PbVisuals.vst3.zip
+renders/
+build-*.log
+build-config.log
+build-test-config.log
