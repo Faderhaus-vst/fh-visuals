@@ -1,6 +1,7 @@
 #include "VisualsEditor.h"
 #include "LoopbackCapture.h"
 #include "PbI18n.h"
+#include "VisualsTheme.h"
 
 #if JucePlugin_Build_Standalone
  #include <juce_audio_utils/juce_audio_utils.h>
@@ -13,7 +14,8 @@ namespace fhvis
 {
     namespace
     {
-        const Colour bg (0xff0e0f12), panel (0xff17191e), line (0xff2a2d35), text (0xffdfe3ea), dim (0xff8a919c), accent (0xff36e0c8);
+        // Referenzen auf die aktuellen Theme-Farben (VisualsTheme.h): folgen hell/dunkel ohne Neuanlegen
+        const Colour &bg = look().bg, &panel = look().panel, &line = look().line, &text = look().text, &dim = look().dim, &accent = look().accent;
 
         const char* globalIds[12]  { "intensity", "speed", "beatsync", "fade", "bloom", "grain", "exposure", "flash", "aberration", "hue", "strobe", "blackout" };
         const char* globalKeys[12] { "param.intensity", "param.speed", "param.beatsync", "param.fade", "param.bloom", "param.grain", "param.exposure",
@@ -21,9 +23,14 @@ namespace fhvis
     }
 
     VisualsEditor::VisualsEditor (VisualsProcessor& p)
-        : AudioProcessorEditor (p), proc (p), host (p.host()), preview (p.host()), browser (p), settings (p)
+        : AudioProcessorEditor (p), proc (p), host (p.host()),
+          preview ((updateLook(), p.host())),   // Farben vor dem Anlegen von Browser/Einstellungen auf hell/dunkel stellen
+          browser (p), settings (p)
     {
         setOpaque (true);
+        lookAndFeel.setColourScheme (colourSchemeFor (look()));
+        setLookAndFeel (&lookAndFeel);
+        ds::Theme::get().addChangeListener (this);
         addAndMakeVisible (preview);
         addAndMakeVisible (browser);
         addAndMakeVisible (settings);
@@ -35,7 +42,7 @@ namespace fhvis
             tabButtons[i].setRadioGroupId (77);
             tabButtons[i].setClickingTogglesState (true);
             tabButtons[i].setColour (TextButton::buttonColourId, panel);
-            tabButtons[i].setColour (TextButton::buttonOnColourId, Colour (0xff1d2026));
+            tabButtons[i].setColour (TextButton::buttonOnColourId, look().tabOn);
             tabButtons[i].setColour (TextButton::textColourOffId, dim);
             tabButtons[i].setColour (TextButton::textColourOnId, text);
             tabButtons[i].setColour (ComboBox::outlineColourId, panel);
@@ -226,6 +233,7 @@ namespace fhvis
         }
         status.setJustificationType (Justification::centredRight);
 
+        applyColours();
         addMouseListener (this, true);   // MIDI-Learn: Klick auf ein Bedienelement wählt das Ziel
         refreshSlots();
         refreshCueButtons();
@@ -240,8 +248,54 @@ namespace fhvis
     VisualsEditor::~VisualsEditor()
     {
         stopTimer();
+        ds::Theme::get().removeChangeListener (this);
         removeMouseListener (this);
         for (auto& o : outputs) o.reset();
+        setLookAndFeel (nullptr);
+    }
+
+    void VisualsEditor::changeListenerCallback (ChangeBroadcaster*)
+    {
+        if (! updateLook()) return;
+        lookAndFeel.setColourScheme (colourSchemeFor (look()));
+        applyColours();
+        browser.applyColours();
+        settings.applyColours();
+        sendLookAndFeelChange();
+        if (proc.wrapperType == AudioProcessor::wrapperType_Standalone)
+            if (auto* top = getTopLevelComponent(); top != nullptr && top != this) ds::updateTitleBar (*top);
+        repaint();
+    }
+
+    void VisualsEditor::applyColours()
+    {
+        for (auto& b : tabButtons)
+        {
+            b.setColour (TextButton::buttonColourId, panel);
+            b.setColour (TextButton::buttonOnColourId, look().tabOn);
+            b.setColour (TextButton::textColourOffId, dim);
+            b.setColour (TextButton::textColourOnId, text);
+            b.setColour (ComboBox::outlineColourId, panel);
+        }
+        for (auto* b : { &updateButton, &tapButton, &resyncButton, &mediaButton, &clearMediaButton, &blackoutButton, &audioButton })
+            styleButton (*b);
+        for (auto* b : { &outputButton[0], &outputButton[1], &spoutButton, &recordButton, &learnButton })
+            styleButton (*b, true);
+        recordButton.setColour (TextButton::buttonOnColourId, Colour (0xffd0343f));
+        for (auto* b : slotButtons) styleButton (*b);
+        for (auto* b : cueButtons) styleButton (*b);
+        for (auto* l : { &catalogLabel, &status, &learnStatus, &mediaLabel, &sectionSlots, &sectionCues, &sectionLook, &sectionLive, &sectionOut, &sectionMedia })
+            l->setColour (Label::textColourId, dim);
+        for (auto& k : globals)
+        {
+            k.slider.setColour (Slider::rotarySliderFillColourId, accent);
+            k.slider.setColour (Slider::rotarySliderOutlineColourId, line);
+            k.slider.setColour (Slider::thumbColourId, look().thumb);
+            k.slider.setColour (Slider::textBoxTextColourId, dim);
+            k.label.setColour (Label::textColourId, text);
+        }
+        refreshSlots();
+        refreshCueButtons();
     }
 
     void VisualsEditor::showTab (Tab t)
@@ -268,9 +322,9 @@ namespace fhvis
     void VisualsEditor::styleButton (Button& b, bool acc)
     {
         b.setColour (TextButton::buttonColourId, panel);
-        b.setColour (TextButton::buttonOnColourId, acc ? accent.darker (0.3f) : accent.withAlpha (0.35f));
+        b.setColour (TextButton::buttonOnColourId, acc ? look().accentStrong : accent.withAlpha (look().dark ? 0.35f : 0.22f));
         b.setColour (TextButton::textColourOffId, text);
-        b.setColour (TextButton::textColourOnId, Colours::white);
+        b.setColour (TextButton::textColourOnId, acc ? look().onAccent : look().onToggle);
         b.setColour (ComboBox::outlineColourId, line);
     }
 
@@ -435,6 +489,11 @@ namespace fhvis
 
     void VisualsEditor::timerCallback()
     {
+        if (! titleBarThemed && proc.wrapperType == AudioProcessor::wrapperType_Standalone && getPeer() != nullptr)
+        {
+            titleBarThemed = true;   // Windows-Titelleiste der eigenständigen App hell/dunkel wie die Oberfläche
+            if (auto* top = getTopLevelComponent(); top != this) ds::updateTitleBar (*top);
+        }
         if (proc.currentSceneId() != shownScene || proc.currentSlot() != shownSlot)
         {
             shownScene = proc.currentSceneId();
@@ -479,7 +538,7 @@ namespace fhvis
         g.setColour (line);
         g.fillRect (top.removeFromBottom (1));
         g.setFont (FontOptions (17.0f, Font::bold));
-        g.setColour (accent);
+        g.setColour (look().accentText);
         g.drawText ("FH", 16, 10, 30, 24, Justification::centredLeft);
         g.setColour (text);
         g.drawText ("Visuals", 44, 10, 120, 24, Justification::centredLeft);

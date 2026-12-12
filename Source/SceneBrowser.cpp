@@ -1,5 +1,6 @@
 #include "SceneBrowser.h"
 #include "PbI18n.h"
+#include "VisualsTheme.h"
 #include <BinaryData.h>
 
 using namespace juce;
@@ -8,7 +9,9 @@ namespace fhvis
 {
     namespace
     {
-        const Colour bg (0xff0e0f12), panel (0xff17191e), line (0xff2a2d35), text (0xffdfe3ea), dim (0xff8a919c), accent (0xff36e0c8), warn (0xfff0b341);
+        // Referenzen auf die aktuellen Theme-Farben (VisualsTheme.h): folgen hell/dunkel ohne Neuanlegen
+        const Colour &bg = look().bg, &panel = look().panel, &line = look().line, &text = look().text, &dim = look().dim, &accent = look().accent;
+        const Colour &warn = look().warn;
 
         const char* statusIds[] { "all", "installed", "downloadable", "updates", "new", "featured" };
         const char* styleIds[]  { "abstract", "geometric", "organic", "architecture", "particles", "media" };
@@ -36,9 +39,9 @@ namespace fhvis
         {
             b.setClickingTogglesState (true);
             b.setColour (TextButton::buttonColourId, panel);
-            b.setColour (TextButton::buttonOnColourId, accent.withAlpha (0.18f));
+            b.setColour (TextButton::buttonOnColourId, look().chipOn);
             b.setColour (TextButton::textColourOffId, dim);
-            b.setColour (TextButton::textColourOnId, accent);
+            b.setColour (TextButton::textColourOnId, look().accentText);
             b.setColour (ComboBox::outlineColourId, line);
         }
     }
@@ -92,8 +95,8 @@ namespace fhvis
                 if (it->isNew)
                 {
                     auto nb = Rectangle<float> (img.getX() + 8.0f, img.getY() + 8.0f, 38.0f, 18.0f);
-                    g.setColour (accent); g.fillRoundedRectangle (nb, 4.0f);
-                    g.setColour (Colour (0xff06231f)); g.setFont (FontOptions (10.5f, Font::bold));
+                    g.setColour (look().dark ? accent : look().accentStrong); g.fillRoundedRectangle (nb, 4.0f);
+                    g.setColour (look().newBadgeText); g.setFont (FontOptions (10.5f, Font::bold));
                     g.drawText (pb::tr ("tile.new"), nb, Justification::centred);
                 }
             }
@@ -108,11 +111,11 @@ namespace fhvis
             String badge;
             Colour bc = text, bf = line;
             if (it->progress >= 0.0f)                { badge = pb::tr ("badge.loading", roundToInt (it->progress * 100.0f)); }
-            else if (it->error.isNotEmpty())         { badge = pb::tr ("badge.failed"); bc = Colour (0xffff6b6b); bf = Colour (0x33ff6b6b); }
-            else if (it->update)                     { badge = pb::tr ("badge.update", it->catalogVersion); bc = Colour (0xff111111); bf = warn; }
-            else if (active)                         { badge = pb::tr ("badge.active"); bc = accent; bf = accent.withAlpha (0.12f); }
-            else if (it->builtIn)                    { badge = pb::tr ("badge.builtin"); bc = accent; bf = accent.withAlpha (0.10f); }
-            else if (it->installed)                  { badge = pb::tr ("badge.installed"); bc = accent; bf = accent.withAlpha (0.10f); }
+            else if (it->error.isNotEmpty())         { badge = pb::tr ("badge.failed"); bc = look().error; bf = look().error.withAlpha (0.2f); }
+            else if (it->update)                     { badge = pb::tr ("badge.update", it->catalogVersion); bc = look().onWarn; bf = warn; }
+            else if (active)                         { badge = pb::tr ("badge.active"); bc = look().accentText; bf = accent.withAlpha (0.12f); }
+            else if (it->builtIn)                    { badge = pb::tr ("badge.builtin"); bc = look().accentText; bf = accent.withAlpha (0.10f); }
+            else if (it->installed)                  { badge = pb::tr ("badge.installed"); bc = look().accentText; bf = accent.withAlpha (0.10f); }
             else if (it->inCatalog)                  { badge = pb::tr ("badge.download", sizeText (it->size)); }
             else                                     { badge = pb::tr ("badge.missing"); bc = dim; }
             g.setFont (FontOptions (11.0f, Font::bold));
@@ -283,6 +286,7 @@ namespace fhvis
         energyHi.setText (pb::tr ("energy.hard"), dontSendNotification);
         energyHi.setJustificationType (Justification::centredRight);
 
+        applyColours();
         refresh();
         checkCatalog (false);
         startTimerHz (12);
@@ -512,6 +516,27 @@ namespace fhvis
         if (hovered.isNotEmpty())
             for (auto* t : grid->tiles)
                 if (t->id == hovered) t->repaint();
+    }
+
+    void SceneBrowser::applyColours()
+    {
+        search.setTextToShowWhenEmpty (pb::tr ("browse.search"), dim);
+        search.setColour (TextEditor::backgroundColourId, look().field);
+        search.setColour (TextEditor::outlineColourId, line);
+        search.setColour (TextEditor::focusedOutlineColourId, accent);
+        search.setColour (TextEditor::textColourId, text);
+        search.applyColourToAllText (text);
+        for (auto* arr : { &statusChips, &styleChips, &reactChips, &supportChips })
+            for (auto* b : *arr) styleChip (*b);
+        for (auto* b : colourChips) b->setColour (ComboBox::outlineColourId, line);
+        energy.setColour (Slider::trackColourId, accent);
+        energy.setColour (Slider::backgroundColourId, line);
+        energy.setColour (Slider::thumbColourId, look().thumb);
+        for (auto* l : { &hStatus, &hStyle, &hEnergy, &hReacts, &hColour, &hSupports, &energyLo, &energyHi })
+            l->setColour (Label::textColourId, dim);
+        repaint();
+        grid->repaint();
+        for (auto* t : grid->tiles) t->repaint();
     }
 
     void SceneBrowser::paint (Graphics& g)

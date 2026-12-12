@@ -31,6 +31,8 @@ namespace fhvis
 
         /** Liste aus Register + Katalog neu aufbauen (Message-Thread). */
         void refresh();
+        /** Farben nach einem Hell/Dunkel-Wechsel neu setzen. */
+        void applyColours();
         /** Katalog im Hintergrund holen (Knopf "Nach Updates suchen" oder einmal täglich). */
         void checkCatalog (bool force);
         juce::String catalogStatus() const   { return status; }

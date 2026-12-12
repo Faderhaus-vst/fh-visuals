@@ -16,6 +16,8 @@ namespace fhvis
 
         /** Für die aktuelle Szene neu aufbauen (bei Szenenwechsel und Sprachwechsel). */
         void rebuild();
+        /** Farben nach einem Hell/Dunkel-Wechsel neu setzen (baut die Zeilen neu auf). */
+        void applyColours();
         const juce::String& shownScene() const   { return sceneId; }
 
         void paint (juce::Graphics&) override;

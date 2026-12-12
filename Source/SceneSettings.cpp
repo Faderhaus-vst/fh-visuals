@@ -1,5 +1,6 @@
 #include "SceneSettings.h"
 #include "PbI18n.h"
+#include "VisualsTheme.h"
 
 using namespace juce;
 
@@ -7,14 +8,15 @@ namespace fhvis
 {
     namespace
     {
-        const Colour bg (0xff0e0f12), panel (0xff17191e), line (0xff2a2d35), text (0xffdfe3ea), dim (0xff8a919c), accent (0xff36e0c8);
+        // Referenzen auf die aktuellen Theme-Farben (VisualsTheme.h): folgen hell/dunkel ohne Neuanlegen
+        const Colour &bg = look().bg, &panel = look().panel, &line = look().line, &text = look().text, &dim = look().dim, &accent = look().accent;
         bool german()   { return pb::i18n::current() == pb::Language::german; }
 
         void styleSlider (Slider& s)
         {
             s.setColour (Slider::trackColourId, accent);
             s.setColour (Slider::backgroundColourId, line);
-            s.setColour (Slider::thumbColourId, text);
+            s.setColour (Slider::thumbColourId, look().thumb);
             s.setColour (Slider::rotarySliderFillColourId, accent);
             s.setColour (Slider::rotarySliderOutlineColourId, line);
             s.setColour (Slider::textBoxTextColourId, dim);
@@ -23,7 +25,8 @@ namespace fhvis
 
         void styleBox (ComboBox& b)
         {
-            b.setColour (ComboBox::backgroundColourId, bg);
+            b.setColour (ComboBox::backgroundColourId, look().field);
+            b.setColour (ComboBox::arrowColourId, dim);
             b.setColour (ComboBox::outlineColourId, line);
             b.setColour (ComboBox::textColourId, text);
         }
@@ -38,7 +41,7 @@ namespace fhvis
                 auto r = getLocalBounds().toFloat().reduced (1.0f);
                 g.setColour (colour);
                 g.fillRoundedRectangle (r, 4.0f);
-                g.setColour (over ? Colour (0xffdfe3ea) : line);
+                g.setColour (over ? look().text : look().line); // nicht "text": wäre juce::Button::text
                 g.drawRoundedRectangle (r, 4.0f, 1.0f);
             }
             void clicked() override
@@ -361,7 +364,7 @@ namespace fhvis
             auto ed = std::make_unique<TextEditor>();
             ed->setText (t.text, dontSendNotification);
             ed->setTextToShowWhenEmpty (pb::tr ("text.placeholder"), dim);
-            ed->setColour (TextEditor::backgroundColourId, bg);
+            ed->setColour (TextEditor::backgroundColourId, look().field);
             ed->setColour (TextEditor::outlineColourId, line);
             ed->setColour (TextEditor::textColourId, text);
             textEdit = ed.get();
@@ -432,6 +435,16 @@ namespace fhvis
             addRow (m.supportsFeature ("text3d") ? pb::tr ("text.integrate") : pb::tr ("text.integrateNo"), std::move (b), 24);
         }
         resized();
+    }
+
+    void SceneSettings::applyColours()
+    {
+        title.setColour (Label::textColourId, text);
+        styleBox (presetBox);
+        const auto pos = viewport.getViewPosition();
+        rebuild();
+        viewport.setViewPosition (pos);
+        repaint();
     }
 
     void SceneSettings::paint (Graphics& g)

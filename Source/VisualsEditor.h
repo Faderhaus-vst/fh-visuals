@@ -14,7 +14,8 @@
 namespace fhvis
 {
     class VisualsEditor : public juce::AudioProcessorEditor,
-                          private juce::Timer
+                          private juce::Timer,
+                          private juce::ChangeListener
     {
     public:
         explicit VisualsEditor (VisualsProcessor&);
@@ -36,6 +37,8 @@ namespace fhvis
         };
 
         void timerCallback() override;
+        void changeListenerCallback (juce::ChangeBroadcaster*) override;   // ds::Theme: hell/dunkel gewechselt
+        void applyColours();
         void setupKnob (Knob&, const juce::String& paramId, const juce::String& labelKey);
         void refreshSlots();
         void refreshCueButtons();
@@ -46,6 +49,7 @@ namespace fhvis
         void applySource();
         void styleButton (juce::Button&, bool accent = false);
 
+        juce::LookAndFeel_V4 lookAndFeel;   // zuerst: lebt länger als alle Kinder
         VisualsProcessor& proc;
         VisualHost& host;
         GlSurface preview;
@@ -69,6 +73,7 @@ namespace fhvis
         juce::String shownScene;
         int shownSlot = -1;
         float beatFlash = 0.0f;
+        bool titleBarThemed = false;
         juce::Rectangle<int> footer, ledArea;
 
         JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (VisualsEditor)
