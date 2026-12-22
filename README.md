@@ -3,6 +3,8 @@
 Audio-reactive visuals by Faderhaus for DJing, VJing and music videos. VST3 plugin and standalone app for Windows,
 built with JUCE and OpenGL (4.x, with a 3.3 fallback). The audio passes through untouched (bit-exact, zero latency).
 
+[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/Z6C22C3YPM)
+
 ![FH Visuals](docs/screenshot.png)
 
 ## Features
