@@ -213,7 +213,10 @@ namespace fhvis
     int loadScenesFrom (const juce::File& dir, juce::StringArray* errors)
     {
         int n = 0;
-        for (auto& sub : dir.findChildFiles (juce::File::findDirectories, false))
+        // sortiert: Windows liefert Ordner nach Namen, Linux in beliebiger Reihenfolge
+        auto folders = dir.findChildFiles (juce::File::findDirectories, false);
+        folders.sort();
+        for (auto& sub : folders)
         {
             const auto json = sub.getChildFile ("scene.json");
             if (! json.existsAsFile() || sub.getFileName().startsWithChar ('.') || sub.getFileName().endsWith (".tmp"))

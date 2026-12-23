@@ -1,17 +1,21 @@
 #include "Crypto.h"
 #include <cstring>
 
+#include <algorithm>
+#ifdef _WIN32
 #ifndef NOMINMAX
  #define NOMINMAX
 #endif
 #include <windows.h>
 #include <bcrypt.h>
 #pragma comment (lib, "bcrypt.lib")
+#endif
 
 namespace fhvis::crypto
 {
     namespace
     {
+       #ifdef _WIN32
         template <size_t N>
         std::array<uint8_t, N> cngHash (LPCWSTR alg, const void* data, size_t size)
         {
@@ -23,6 +27,113 @@ namespace fhvis::crypto
             BCryptCloseAlgorithmProvider (h, 0);
             return out;
         }
+       #else
+        // SHA-2 (FIPS 180-4) für Systeme ohne Windows CNG. Die Konstanten sind die Nachkommastellen der Wurzeln der
+        // ersten Primzahlen und stehen deshalb nicht als Zahlen hier, sondern werden ganzzahlig berechnet.
+        struct Sha2Constants
+        {
+            uint64_t k[80] {}, h[8] {};
+
+            /** Erste 64 Nachkommabits der n-ten Wurzel (n = 2 oder 3) von p. */
+            static uint64_t rootFraction (unsigned p, int n)
+            {
+                // größtes x mit x^n <= p * 2^(64n), bitweise; Rechnung in 32-Bit-Gliedern
+                using Big = std::array<uint32_t, 8>;
+                const auto mul = [] (const Big& a, const Big& b)
+                {
+                    Big r {};
+                    for (size_t i = 0; i < 8; ++i)
+                    {
+                        uint64_t carry = 0;
+                        for (size_t j = 0; i + j < 8; ++j)
+                        {
+                            const uint64_t t = (uint64_t) a[i] * b[j] + r[i + j] + carry;
+                            r[i + j] = (uint32_t) t;
+                            carry = t >> 32;
+                        }
+                    }
+                    return r;
+                };
+                Big target {};
+                target[(size_t) (2 * n)] = p;
+                Big x {};
+                for (int bit = 68; bit >= 0; --bit)
+                {
+                    Big t = x;
+                    t[(size_t) (bit / 32)] |= 1u << (bit % 32);
+                    const auto square = mul (t, t);
+                    const auto power = n == 2 ? square : mul (square, t);
+                    if (! std::lexicographical_compare (target.rbegin(), target.rend(), power.rbegin(), power.rend()))
+                        x = t;
+                }
+                return ((uint64_t) x[1] << 32) | x[0];
+            }
+
+            Sha2Constants()
+            {
+                int found = 0;
+                for (unsigned p = 2; found < 80; ++p)
+                {
+                    bool prime = true;
+                    for (unsigned d = 2; d * d <= p; ++d) prime = prime && p % d != 0;
+                    if (! prime) continue;
+                    if (found < 8) h[found] = rootFraction (p, 2);
+                    k[found++] = rootFraction (p, 3);
+                }
+            }
+        };
+
+        const Sha2Constants& sha2()   { static const Sha2Constants c; return c; }
+
+        /** Word = uint32_t: SHA-256, uint64_t: SHA-512 (Konstanten von SHA-256 = obere 32 Bit derselben Zahlen). */
+        template <typename Word, size_t N>
+        std::array<uint8_t, N> sha2Hash (const void* data, size_t size)
+        {
+            constexpr size_t word = sizeof (Word), block = 16 * word;
+            constexpr int rounds = word == 4 ? 64 : 80, shift = word == 4 ? 32 : 0;
+            const auto rotr = [] (Word v, int n) { return (Word) ((v >> n) | (v << ((int) word * 8 - n))); };
+            constexpr int r[12] = { word == 4 ? 7 : 1, word == 4 ? 18 : 8, word == 4 ? 3 : 7, word == 4 ? 17 : 19, word == 4 ? 19 : 61, word == 4 ? 10 : 6,
+                                    word == 4 ? 6 : 14, word == 4 ? 11 : 18, word == 4 ? 25 : 41, word == 4 ? 2 : 28, word == 4 ? 13 : 34, word == 4 ? 22 : 39 };
+
+            std::vector<uint8_t> m ((const uint8_t*) data, (const uint8_t*) data + size);
+            m.push_back (0x80);
+            while (m.size() % block != block - 8) m.push_back (0);   // die obere Hälfte der Länge bleibt 0
+            if (word == 8)   // Längenfeld ist 16 Byte: acht Nullen davor müssen noch in denselben oder nächsten Block passen
+            {
+                m.resize (size);
+                m.push_back (0x80);
+                while (m.size() % block != block - 16) m.push_back (0);
+                m.insert (m.end(), 8, 0);
+            }
+            for (int i = 7; i >= 0; --i) m.push_back ((uint8_t) (((uint64_t) size * 8) >> (i * 8)));
+
+            Word h[8];
+            for (int i = 0; i < 8; ++i) h[i] = (Word) (sha2().h[i] >> shift);
+            for (size_t at = 0; at < m.size(); at += block)
+            {
+                Word w[80] {};
+                for (size_t i = 0; i < block; ++i) w[i / word] = (Word) ((w[i / word] << 8) | m[at + i]);
+                for (int i = 16; i < rounds; ++i)
+                    w[i] = (Word) (w[i - 16] + (rotr (w[i - 15], r[0]) ^ rotr (w[i - 15], r[1]) ^ (w[i - 15] >> r[2]))
+                                   + w[i - 7] + (rotr (w[i - 2], r[3]) ^ rotr (w[i - 2], r[4]) ^ (w[i - 2] >> r[5])));
+                Word s[8];
+                std::memcpy (s, h, sizeof (s));
+                for (int i = 0; i < rounds; ++i)
+                {
+                    const Word t1 = (Word) (s[7] + (rotr (s[4], r[6]) ^ rotr (s[4], r[7]) ^ rotr (s[4], r[8])) + ((s[4] & s[5]) ^ (~s[4] & s[6]))
+                                            + (Word) (sha2().k[i] >> shift) + w[i]);
+                    const Word t2 = (Word) ((rotr (s[0], r[9]) ^ rotr (s[0], r[10]) ^ rotr (s[0], r[11])) + ((s[0] & s[1]) ^ (s[0] & s[2]) ^ (s[1] & s[2])));
+                    for (int j = 7; j > 0; --j) s[j] = s[j - 1];
+                    s[4] = (Word) (s[4] + t1);
+                    s[0] = (Word) (t1 + t2);
+                }
+                for (int i = 0; i < 8; ++i) h[i] = (Word) (h[i] + s[i]);
+            }
+            std::array<uint8_t, N> out {};
+            for (size_t i = 0; i < N; ++i) out[i] = (uint8_t) (h[i / word] >> (8 * (word - 1 - i % word)));
+            return out;
+        }
+       #endif
 
         //==============================================================================================================
         // Ed25519 nach TweetNaCl (gemeinfrei). Feldelemente: 16 Glieder à 16 Bit.
@@ -245,8 +356,13 @@ namespace fhvis::crypto
         }
     }
 
+   #ifdef _WIN32
     std::array<uint8_t, 32> sha256 (const void* data, size_t size)   { return cngHash<32> (BCRYPT_SHA256_ALGORITHM, data, size); }
     std::array<uint8_t, 64> sha512 (const void* data, size_t size)   { return cngHash<64> (BCRYPT_SHA512_ALGORITHM, data, size); }
+   #else
+    std::array<uint8_t, 32> sha256 (const void* data, size_t size)   { return sha2Hash<uint32_t, 32> (data, size); }
+    std::array<uint8_t, 64> sha512 (const void* data, size_t size)   { return sha2Hash<uint64_t, 64> (data, size); }
+   #endif
 
     std::string toHex (const uint8_t* d, size_t n)
     {

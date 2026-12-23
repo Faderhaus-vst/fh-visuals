@@ -16,7 +16,13 @@ include(kit/PbKit.cmake)
 include(Engine/FhVisEngine.cmake)
 
 # Ein-/Ausgabe außerhalb der Engine: MP4 (Media Foundation), Spout, System-Audio (WASAPI Loopback)
-set(VISUALS_IO Io/Mp4Writer.cpp Io/SpoutSender.cpp Io/LoopbackCapture.cpp)
+if(WIN32)
+    set(VISUALS_MP4 Io/Mp4Writer.cpp)
+    set(VISUALS_IO ${VISUALS_MP4} Io/SpoutSender.cpp Io/LoopbackCapture.cpp)
+else()   # Linux: ffmpeg und PulseAudio/PipeWire des Systems, kein Spout
+    set(VISUALS_MP4 Io/Mp4WriterLinux.cpp)
+    set(VISUALS_IO ${VISUALS_MP4} Io/SpoutSenderLinux.cpp Io/LoopbackCaptureLinux.cpp)
+endif()
 set(VISUALS_APP Source/VisualHost.cpp Source/VisualsEditor.cpp Source/SceneBrowser.cpp Source/SceneSettings.cpp Source/OutputWindow.cpp Source/MidiLearn.cpp Source/Plugin.cpp)
 
 pb_add_plugin(PbVisuals
@@ -40,7 +46,7 @@ target_include_directories(PbVisualsTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/Eng
 
 # Offline-Renderer: Bilder + MP4 der Szenen aus dem Testsignal (zum Prüfen, Beispielvideos)
 juce_add_console_app(FhVisualsRender PRODUCT_NAME "FhVisualsRender")
-target_sources(FhVisualsRender PRIVATE Tools/RenderTool.cpp Io/Mp4Writer.cpp)
+target_sources(FhVisualsRender PRIVATE Tools/RenderTool.cpp ${VISUALS_MP4})
 fhvis_engine_add(FhVisualsRender)
 target_include_directories(FhVisualsRender PRIVATE Tools Io)
 # Szenen-Pakete (Quelle): das Szenen-Repo neben diesem (fh-visuals-scenes/scenes)

@@ -5,7 +5,12 @@ namespace fhvis
 {
     bool RaymarchScene::init (const Caps&, juce::String& error)
     {
-        return prog.build (def.shader, fullscreenVertexShader(), std::string (shaders::get ("rm_common")) + shaders::get (def.shader), error);
+        // rm_common ruft map(); Szenen, die nicht darüber gehen (Event Horizon), müssen es trotzdem definieren - manche
+        // Treiber (Mesa) binden sonst nicht, auch wenn die Funktion nie benutzt wird
+        std::string scene = shaders::get (def.shader);
+        if (scene.find ("float map (") == std::string::npos && scene.find ("float map(") == std::string::npos)
+            scene += "\nfloat map (vec3 p)   { return 1.0e9; }\n";
+        return prog.build (def.shader, fullscreenVertexShader(), std::string (shaders::get ("rm_common")) + scene, error);
     }
 
     void RaymarchScene::reset (uint32_t seed)

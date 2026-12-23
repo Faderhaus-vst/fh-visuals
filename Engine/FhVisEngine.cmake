@@ -31,6 +31,10 @@ set(FHVIS_ENGINE_SOURCES
     ${FHVIS_ENGINE_DIR}/scenes/SandScene.cpp
     ${FHVIS_ENGINE_DIR}/LoopExport.cpp)
 
+if(NOT WIN32)
+    list(TRANSFORM FHVIS_ENGINE_SOURCES REPLACE "/VideoReader.cpp" "/VideoReaderLinux.cpp")
+endif()
+
 file(GLOB FHVIS_SHADER_FILES CONFIGURE_DEPENDS ${FHVIS_ENGINE_DIR}/shaders/*.glsl ${FHVIS_ENGINE_DIR}/shaders/manifests/*.json)
 set(FHVIS_SHADERS_CPP ${CMAKE_BINARY_DIR}/fhvis_generated/FhVisShaders.cpp)
 add_custom_command(OUTPUT ${FHVIS_SHADERS_CPP}
@@ -42,6 +46,9 @@ function(fhvis_engine_add target)
     target_sources(${target} PRIVATE ${FHVIS_ENGINE_SOURCES} ${FHVIS_SHADERS_CPP})
     target_include_directories(${target} PRIVATE ${FHVIS_ENGINE_DIR})
     target_link_libraries(${target} PRIVATE juce::juce_opengl juce::juce_dsp)
+    if(NOT WIN32)
+        target_link_libraries(${target} PRIVATE EGL)
+    endif()
     if(MSVC)
         target_compile_options(${target} PRIVATE /utf-8)
     endif()

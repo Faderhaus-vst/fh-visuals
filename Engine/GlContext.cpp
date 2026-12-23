@@ -1,3 +1,4 @@
+#ifdef _WIN32
 #ifndef NOMINMAX
  #define NOMINMAX
 #endif
@@ -162,3 +163,52 @@ namespace fhvis
         }
     }
 }
+
+#else   // Linux: EGL ohne Fenster; die Flächen im Editor bekommen fertige Bilder (VisualHost.cpp)
+
+#include "GlContext.h"
+#include "EglContext.h"
+#include <juce_opengl/juce_opengl.h>
+#include <mutex>
+
+namespace fhvis
+{
+    using namespace juce::gl;
+
+    namespace { std::once_flag functionsLoaded; }
+
+    struct GlContext::Native { EglContext egl; };
+
+    GlContext::GlContext() : native (std::make_unique<Native>()) {}
+    GlContext::~GlContext()   { destroy(); }
+    bool GlContext::isValid() const          { return native->egl.isValid(); }
+    void* GlContext::nativeContext() const   { return native->egl.context; }
+    void* GlContext::nativeDc() const        { return nullptr; }
+    bool GlContext::preparePixelFormat (void*)   { return true; }
+
+    bool GlContext::create (Profile profile, bool debug)
+    {
+        destroy();
+        const EglContext::Version best[] = { { 4, 6, false }, { 4, 3, false }, { 4, 3, true }, { 3, 3, true } };
+        const EglContext::Version only33[] = { { 3, 3, true } };
+        const auto* message = profile == Profile::core33 ? native->egl.create (only33, 1, debug) : native->egl.create (best, 4, debug);
+        if (message != nullptr) { lastError = message; return false; }
+        std::call_once (functionsLoaded, [] { juce::gl::loadFunctions(); });
+        if (glGenFramebuffers == nullptr || glCreateShader == nullptr || glGenVertexArrays == nullptr)
+        {
+            lastError = "OpenGL 3.3 functions missing";
+            destroy();
+            return false;
+        }
+        lastError.clear();
+        return true;
+    }
+
+    void GlContext::destroy()                 { native->egl.destroy(); }
+    bool GlContext::makeCurrent()             { return native->egl.makeCurrent(); }
+    bool GlContext::makeCurrentOn (void*)     { return false; }
+    void GlContext::swapBuffers (void*)       {}
+    void GlContext::setSwapInterval (int)     {}
+    void GlContext::pumpMessages()            {}
+}
+#endif

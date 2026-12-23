@@ -294,9 +294,14 @@ namespace fhvis
         Array<File> list;
         const int e = Engine::sceneIndex (id);
         if (e >= 0 && Engine::sceneManifest (e).directory.isDirectory())
-            list.addArray (Engine::sceneManifest (e).directory.getChildFile ("presets").findChildFiles (File::findFiles, false, "*.json"));
+        {
+            list = Engine::sceneManifest (e).directory.getChildFile ("presets").findChildFiles (File::findFiles, false, "*.json");
+            list.sort();   // Linux liefert Dateien in beliebiger Reihenfolge
+        }
         const auto user = SceneStore::defaultRoot().getParentDirectory().getChildFile ("Presets").getChildFile (id);
-        list.addArray (user.findChildFiles (File::findFiles, false, "*.json"));
+        auto own = user.findChildFiles (File::findFiles, false, "*.json");
+        own.sort();
+        list.addArray (own);
         return list;
     }
 

@@ -168,6 +168,9 @@ namespace fhvis
         }
 
         spoutButton.setButtonText (pb::tr ("ui.spout"));
+       #ifndef _WIN32
+        spoutButton.setEnabled (false);   // Spout gibt es nur unter Windows
+       #endif
         spoutButton.setClickingTogglesState (true);
         spoutButton.setToggleState (host.isSpoutOn(), dontSendNotification);
         spoutButton.onClick = [this]

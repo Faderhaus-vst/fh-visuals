@@ -559,6 +559,7 @@ int main()
         check (vl > 3.0 && fhvis::gl::errorCount() == before, "Bild-Szene mit Video: Bild nicht leer (" + String (vl, 1) + ")");
         e.media().clearImage();
 
+       #ifdef _WIN32
         // Spout
         {
             SpoutSender sp;
@@ -577,6 +578,7 @@ int main()
             sp.stop();
             check (! SpoutSender::listSenders().contains ("FH Visuals Test"), "Spout: abgemeldet");
         }
+       #endif
         e.shutdown();
     }
     ctx.destroy();

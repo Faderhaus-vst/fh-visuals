@@ -1,8 +1,10 @@
-#ifndef NOMINMAX
- #define NOMINMAX
+#ifdef _WIN32
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #include <windows.h>
+ #include <dwmapi.h>
 #endif
-#include <windows.h>
-#include <dwmapi.h>
 #include "VisualHost.h"
 #include "GlContext.h"
 #include "SpoutSender.h"
@@ -12,7 +14,9 @@
 #include <deque>
 #include <condition_variable>
 
-#pragma comment (lib, "dwmapi.lib")
+#ifdef _WIN32
+ #pragma comment (lib, "dwmapi.lib")
+#endif
 
 namespace fhvis
 {
@@ -155,6 +159,7 @@ namespace fhvis
     };
 
     //==================================================================================================================
+   #ifdef _WIN32
     namespace
     {
         LRESULT CALLBACK surfaceProc (HWND h, UINT msg, WPARAM w, LPARAM l)
@@ -222,9 +227,6 @@ namespace fhvis
         live = isShowing() && getWidth() > 0;
     }
 
-    void GlSurface::visibilityChanged()        { live = isShowing() && getWidth() > 0; }
-    void GlSurface::parentHierarchyChanged()   { live = isShowing() && getWidth() > 0; resized(); }
-
     juce::Point<int> GlSurface::getPixelSize() const
     {
         RECT rc {};
@@ -232,6 +234,76 @@ namespace fhvis
             return { rc.right, rc.bottom };
         return { pxW.load(), pxH.load() };
     }
+
+   #else
+    /** Linux: der Render-Thread liefert fertige Bilder, gezeichnet wird wie jede andere Komponente. So geht es unter X11,
+        XWayland und in jedem Host ohne eigenes Unterfenster. */
+    class FrameView : public juce::Component
+    {
+    public:
+        FrameView()   { setOpaque (true); setInterceptsMouseClicks (false, false); }
+
+        void setFrame (const juce::Image& next)
+        {
+            {
+                std::lock_guard<std::mutex> l (lock);
+                image = next;
+            }
+            if (! pending.exchange (true))
+                juce::MessageManager::callAsync ([sp = SafePointer<FrameView> (this)]
+                {
+                    if (sp != nullptr) { sp->pending = false; sp->repaint(); }
+                });
+        }
+
+        void paint (juce::Graphics& g) override
+        {
+            juce::Image current;
+            {
+                std::lock_guard<std::mutex> l (lock);
+                current = image;
+            }
+            g.fillAll (juce::Colours::black);
+            if (current.isValid())
+                g.drawImage (current, getLocalBounds().toFloat(), juce::RectanglePlacement::centred);
+        }
+
+    private:
+        std::mutex lock;
+        juce::Image image;
+        std::atomic<bool> pending { false };
+    };
+
+    GlSurface::GlSurface (VisualHost& h) : host (h)
+    {
+        setOpaque (true);
+        auto* view = new FrameView();
+        embed.reset (view);
+        dc = view;
+        addAndMakeVisible (*embed);
+        host.addSurface (this);
+    }
+
+    GlSurface::~GlSurface()
+    {
+        live = false;
+        host.removeSurface (this);
+        embed.reset();
+    }
+
+    void GlSurface::resized()
+    {
+        embed->setBounds (getLocalBounds());
+        pxW = std::max (1, getWidth());
+        pxH = std::max (1, getHeight());
+        live = isShowing() && getWidth() > 0;
+    }
+
+    juce::Point<int> GlSurface::getPixelSize() const   { return { pxW.load(), pxH.load() }; }
+   #endif
+
+    void GlSurface::visibilityChanged()        { live = isShowing() && getWidth() > 0; }
+    void GlSurface::parentHierarchyChanged()   { live = isShowing() && getWidth() > 0; resized(); }
 
     //==================================================================================================================
     VisualHost::VisualHost (juce::AudioProcessorValueTreeState& p, AudioTap& t)
@@ -485,6 +557,7 @@ namespace fhvis
     void VisualHost::presentSurfaces()
     {
         std::lock_guard<std::mutex> l (surfaceLock);
+       #ifdef _WIN32
         for (auto* s : surfaces)
         {
             if (! s->isLive() || s->getDC() == nullptr)
@@ -497,6 +570,30 @@ namespace fhvis
             GlContext::swapBuffers (s->getDC());
         }
         glContext->makeCurrent();
+       #else
+        juce::Image frame;   // ein Bild für alle Flächen
+        for (auto* s : surfaces)
+        {
+            if (! s->isLive() || s->getDC() == nullptr)
+                continue;
+            if (! frame.isValid())
+            {
+                static thread_local std::vector<uint8_t> px;
+                const int w = engine->outputWidth(), h = engine->outputHeight();
+                if (! engine->readPixels (px) || px.size() < (size_t) w * (size_t) h * 4)
+                    return;
+                frame = juce::Image (juce::Image::ARGB, w, h, false, juce::SoftwareImageType());
+                const juce::Image::BitmapData bits (frame, juce::Image::BitmapData::writeOnly);
+                for (int y = 0; y < h; ++y)
+                {
+                    auto* dst = bits.getLinePointer (y);
+                    std::memcpy (dst, px.data() + (size_t) y * (size_t) w * 4, (size_t) w * 4);
+                    for (int x = 0; x < w; ++x) dst[x * 4 + 3] = 255;
+                }
+            }
+            static_cast<FrameView*> (s->getDC())->setFrame (frame);
+        }
+       #endif
     }
 
     void VisualHost::run()
@@ -546,8 +643,12 @@ namespace fhvis
                 std::lock_guard<std::mutex> l (surfaceLock);
                 for (auto* s : surfaces) anySurface |= s->isLive();
             }
+           #ifdef _WIN32
             if (anySurface)
                 DwmFlush();
+           #else
+            juce::ignoreUnused (anySurface);
+           #endif
             const double now = juce::Time::getMillisecondCounterHiRes() / 1000.0;
             nextFrame = std::max (nextFrame + interval, now - interval);
 
