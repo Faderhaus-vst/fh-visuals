@@ -15,8 +15,12 @@
 
 #include "SceneManifest.h"
 #include <array>
+#include <atomic>
 #include <functional>
+#include <memory>
 #include <mutex>
+#include <thread>
+#include <vector>
 
 namespace fhvis
 {
@@ -56,6 +60,12 @@ namespace fhvis
         static Config defaultConfig();
 
         explicit SceneStore (Config);
+        /** Bricht laufende Downloads ab und wartet auf die Hintergrund-Aufträge: danach läuft kein Code dieses Plugins mehr
+            (der Host darf es also entfernen und entladen). */
+        ~SceneStore();
+
+        /** Auftrag im Hintergrund, z. B. Katalog holen. Er darf diesen SceneStore bis zum Schluss benutzen. */
+        void runInBackground (std::function<void()>);
 
         // --- Katalog
         /** Herunterladen + prüfen + zwischenspeichern; bei Fehler den Zwischenspeicher laden (offline). */
@@ -93,5 +103,11 @@ namespace fhvis
         mutable std::mutex lock;
         Catalog current;
         std::atomic<bool> offline { false };
+
+        struct Job { std::thread thread; std::shared_ptr<std::atomic<bool>> done; };
+        std::vector<Job> jobs;                                   // nur Message-Thread
+        std::atomic<bool> closing { false };
+        mutable std::mutex downloadLock;
+        mutable std::vector<juce::WebInputStream*> downloads;    // laufende Verbindungen, zum Abbrechen
     };
 }

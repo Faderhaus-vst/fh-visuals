@@ -1,6 +1,7 @@
 #include "SceneStore.h"
 #include "Crypto.h"
 #include "CatalogKey.h"
+#include <algorithm>
 
 namespace fhvis
 {
@@ -75,6 +76,30 @@ namespace fhvis
         config.root.createDirectory();
     }
 
+    SceneStore::~SceneStore()
+    {
+        {
+            std::lock_guard<std::mutex> g (downloadLock);
+            closing = true;
+            for (auto* d : downloads)
+                d->cancel();
+        }
+        for (auto& j : jobs)
+            j.thread.join();
+    }
+
+    void SceneStore::runInBackground (std::function<void()> work)
+    {
+        for (auto it = jobs.begin(); it != jobs.end();)   // fertige aufräumen
+        {
+            if (! *it->done) { ++it; continue; }
+            it->thread.join();
+            it = jobs.erase (it);
+        }
+        auto done = std::make_shared<std::atomic<bool>> (false);
+        jobs.push_back ({ std::thread ([work = std::move (work), done] { work(); *done = true; }), done });
+    }
+
     Catalog SceneStore::catalog() const
     {
         std::lock_guard<std::mutex> g (lock);
@@ -112,14 +137,31 @@ namespace fhvis
             if (f.getSize() > maxBytes) { error = "Download too large"; return false; }
             return f.loadFileAsData (out);
         }
-        int status = 0;
-        juce::StringPairArray headers;
-        auto stream = juce::URL (address).createInputStream (juce::URL::InputStreamOptions (juce::URL::ParameterHandling::inAddress)
-                                                                 .withConnectionTimeoutMs (15000)
-                                                                 .withStatusCode (&status)
-                                                                 .withResponseHeaders (&headers)
-                                                                 .withExtraHeaders ("User-Agent: FH-Visuals"));
-        if (stream == nullptr) { error = "No connection"; return false; }
+        juce::WebInputStream web (juce::URL (address), false);
+        web.withExtraHeaders ("User-Agent: FH-Visuals").withConnectionTimeout (15000);
+
+        // solange sie läuft, kann ~SceneStore die Verbindung abbrechen
+        struct Registered
+        {
+            Registered (const SceneStore& s, juce::WebInputStream& w) : store (s), stream (w)
+            {
+                std::lock_guard<std::mutex> g (store.downloadLock);
+                store.downloads.push_back (&stream);
+            }
+            ~Registered()
+            {
+                std::lock_guard<std::mutex> g (store.downloadLock);
+                store.downloads.erase (std::find (store.downloads.begin(), store.downloads.end(), &stream));
+            }
+            const SceneStore& store;
+            juce::WebInputStream& stream;
+        };
+        const Registered registered (*this, web);
+        if (closing) { error = "Cancelled"; return false; }
+
+        auto* stream = &web;
+        if (! web.connect (nullptr) || web.isError() || closing) { error = closing ? "Cancelled" : "No connection"; return false; }
+        const int status = web.getStatusCode();
         if (status != 0 && (status < 200 || status >= 300)) { error = "HTTP " + juce::String (status); return false; }
         const auto total = stream->getTotalLength();
         if (total > maxBytes) { error = "Download too large"; return false; }
@@ -133,9 +175,11 @@ namespace fhvis
             mo.write (buf, (size_t) n);
             got += n;
             if (got > maxBytes) { error = "Download too large"; return false; }
+            if (closing) { error = "Cancelled"; return false; }
             if (progress && ! progress (total > 0 ? (float) got / (float) total : 0.0f)) { error = "Cancelled"; return false; }
         }
         mo.flush();
+        if (closing) { error = "Cancelled"; return false; }
         if (total > 0 && got != total) { error = "Download incomplete"; return false; }
         return true;
     }

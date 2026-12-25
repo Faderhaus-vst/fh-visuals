@@ -25,6 +25,7 @@ namespace fhvis
     VisualsProcessor::~VisualsProcessor()
     {
         stopTimer();
+        sceneStore.reset();   // wartet auf laufende Downloads (nach dem Abbrechen nur kurz)
         visualHost.reset();
     }
 

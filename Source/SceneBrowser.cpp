@@ -451,7 +451,7 @@ namespace fhvis
         status = pb::tr ("catalog.checking");
         if (onStatusChanged) onStatusChanged();
         auto* st = &proc.store();
-        Thread::launch ([this, st, alive = alive]
+        st->runInBackground ([this, st, alive = alive]
         {
             String err;
             const bool ok = st->refreshCatalog (err);
@@ -482,7 +482,7 @@ namespace fhvis
         for (auto& it : items) if (it.id == id) { it.progress = 0.0f; it.error = {}; }
         repaint();
         auto* st = &proc.store();
-        Thread::launch ([this, st, entry = *e, alive = alive]
+        st->runInBackground ([this, st, entry = *e, alive = alive]
         {
             String err;
             const auto progress = [this, id = entry.id, alive] (float p)
